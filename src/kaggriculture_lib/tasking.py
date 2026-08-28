@@ -218,6 +218,7 @@ def generate_tasks(
     sheep_in_any_inventory: bool = False,
     wheat_target_tiles: int = 0,
     collect_fertilizer: bool = False,
+    melon_last_plant_day: int | None = None,
     max_feed_tasks: int | None = None,
     non_emergency_feed_tier: PriorityTier = PriorityTier.DAILY_CARE,
     care_tier: PriorityTier = PriorityTier.DAILY_CARE,
@@ -246,6 +247,14 @@ def generate_tasks(
     behavioural change here rewrites frozen agents' evaluated behaviour
     retroactively (see docs/2_environment_notes.md's 2026-08-28 correction,
     where exactly that happened to task_teacher_v8).
+
+    `melon_last_plant_day` defaults to None, which disables the melon
+    cutoff entirely and leaves task output byte-identical for every agent
+    that does not pass it. That default is load-bearing: agent versions are
+    immutable as files but read this shared module, so a behavioural change
+    here rewrites frozen agents' evaluated behaviour retroactively (see
+    docs/2_environment_notes.md's 2026-08-28 correction, where exactly that
+    happened to task_teacher_v8).
     """
     tasks: list[Task] = []
     unlocked = set(unlocked_quadrants)
@@ -327,7 +336,19 @@ def generate_tasks(
                     crop = "WHEAT"
                     n_wheat += 1
                 else:
-                    best = _best_feasible_crop(day, last_day, market_prices, candidate_crops)
+                    # MELON's absorption is a ~113-unit whole-game stock, not a
+                    # rate: no town shop demands it, so the town centre drains
+                    # only ~1/day and dumped supply never clears. A second
+                    # planting cycle therefore sells at $4-11/unit. Past the
+                    # cutoff, drop MELON from the ranking and let the existing
+                    # allocation choose. See the v21 design doc Sec 3-4.
+                    melon_ok = melon_last_plant_day is None or day <= melon_last_plant_day
+                    ranking_crops = (
+                        candidate_crops
+                        if melon_ok
+                        else tuple(c for c in candidate_crops if c != "MELON")
+                    )
+                    best = _best_feasible_crop(day, last_day, market_prices, ranking_crops)
                     if "STRAWBERRY" in candidate_crops and day >= 10 and n_strawberries < 12 and economy.can_ongoing_crop_reach_any_tick("STRAWBERRY", day, last_day):
                         crop = "STRAWBERRY"
                         n_strawberries += 1

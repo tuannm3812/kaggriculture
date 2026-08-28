@@ -1731,3 +1731,78 @@ def test_collect_fertilizer_defaults_to_off_leaving_existing_agents_unchanged():
     assert [t.task_id for t in without_param] == [t.task_id for t in explicit_false]
     assert _collect_tasks(without_param) == []
 
+
+# --- melon_last_plant_day (task_teacher_v21) --------------------------------
+
+
+MELON_CROPS = ("WHEAT", "CARROT", "MELON", "STRAWBERRY")
+MELON_PRICES = {"WHEAT": 25, "CARROT": 35, "MELON": 250, "STRAWBERRY": 120}
+
+
+def _planted_crops(tasks):
+    return [t.task_id.item for t in tasks if t.task_id.kind == TaskKind.PLANT]
+
+
+def _generate_on_empty_board(*, day, **kwargs):
+    return generate_tasks(
+        tiles=make_tiles(),
+        unlocked_quadrants=["NW"],
+        day=day,
+        last_day=29,
+        market_prices=MELON_PRICES,
+        candidate_crops=MELON_CROPS,
+        **kwargs,
+    )
+
+
+def test_melon_planted_on_the_cutoff_day():
+    """The cutoff is inclusive: day == cutoff still plants melon. Cycle 1 is
+    planted by day 2 and sells at $81/unit -- it must not be disturbed.
+    """
+    crops = _planted_crops(_generate_on_empty_board(day=10, melon_last_plant_day=10))
+    assert "MELON" in crops
+
+
+def test_melon_not_planted_after_the_cutoff_day():
+    """Measured on 17 live ladder episodes: melon planted after ~day 13
+    (cycle 2) is harvested ~day 25 and sells for $4-11/unit into a market
+    that saturated on day 14 and never recovers -- melon is the one product
+    no town shop demands. See docs/10_ladder_revenue_diagnosis.md and the
+    v21 design doc Sec 3.
+    """
+    crops = _planted_crops(_generate_on_empty_board(day=11, melon_last_plant_day=10))
+    assert "MELON" not in crops
+
+
+def test_a_non_melon_crop_is_still_planted_after_the_cutoff():
+    """The cutoff must free the tile for something else, not idle it."""
+    crops = _planted_crops(_generate_on_empty_board(day=11, melon_last_plant_day=10))
+    assert crops, "no crop planted at all after the melon cutoff"
+    assert all(c != "MELON" for c in crops)
+
+
+def test_cutoff_does_not_restrict_other_crops():
+    """Only MELON is filtered. Every other candidate stays eligible; the
+    cutoff must not become a general planting freeze.
+    """
+    crops = set(_planted_crops(_generate_on_empty_board(day=11, melon_last_plant_day=10)))
+    assert crops - {"MELON"}, f"expected some non-melon crop, got {crops}"
+
+
+def test_cutoff_does_not_affect_existing_melon_tiles():
+    """Melon already in the ground before the cutoff must still be watered
+    and harvested -- the cutoff governs planting only.
+    """
+    tile = make_plant_tile("MELON", planted_day=0, watered_today=False)
+    tasks = generate_tasks(
+        tiles=make_tiles({(1, 1): tile}),
+        unlocked_quadrants=["NW"],
+        day=11,
+        last_day=29,
+        market_prices=MELON_PRICES,
+        candidate_crops=MELON_CROPS,
+        melon_last_plant_day=10,
+    )
+    tile_tasks = {t.task_id.kind for t in tasks if t.target == (1, 1)}
+    assert TaskKind.WATER in tile_tasks
+
