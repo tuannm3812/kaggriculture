@@ -1,8 +1,14 @@
 # Task Teacher v21 — Melon Planting Cutoff — Design
 
-Written 2026-08-28. Status: **approved**. Inherits every project and teacher
-constraint from the authoritative competition and teacher specs, and
-everything in `task_teacher_v20` unchanged except the one variable below.
+Written 2026-08-28. Status: **REFUTED and abandoned 2026-08-29 — do not
+implement.** The agent was never completed or evaluated; the hypothesis was
+disproved by direct measurement first. See §8 for the refutation and what
+it establishes. Everything before §8 is retained as the record of what was
+believed and why, not as current guidance.
+
+Inherits every project and teacher constraint from the authoritative
+competition and teacher specs, and everything in `task_teacher_v20`
+unchanged except the one variable below.
 
 ## 1. Goal
 
@@ -240,3 +246,84 @@ of `task_teacher_v19`. The acceptance telemetry distinguishes the cases: if
 melon $/unit rises sharply but total reward falls, the cutoff worked and
 the reallocation did not, and the next step is the cutoff day rather than
 abandoning the idea.
+
+## 8. Refutation (2026-08-29): the cutoff loses, and the premise was wrong
+
+**Outcome: abandoned before completion.** The shared-library parameter
+(§4) was built and is retained; the `task_teacher_v21` agent was not
+committed, and no acceptance gate or promotion screen was run. The
+hypothesis failed a cheaper test first.
+
+### 8.1 The measurement
+
+Head-to-head, `task_teacher_v21` (player 0) versus `task_teacher_v20`
+(player 1), one shared melon market, seed 150000:
+
+```
+v21 planted=25 units=124 $/u=7.0  reward=30358.0
+v20 planted=51 units=190 $/u=27.8 reward=36678.0
+```
+
+The cutoff fired exactly as designed — plantings halved — and v21 came out
+**worse on both realised melon price and total reward**.
+
+### 8.2 Why
+
+Both agents' cycle-1 melon matures simultaneously and each dumps ~124
+units into the same market on days 13-14. That crashes the price to ~$7
+**for both players**. The day-10 planting cutoff does nothing about this,
+because cycle 1 is planted by day 2.
+
+v20 then sells 66 cycle-2 units at **$65-76** on days 26 and 28 — into a
+market **v21 vacated by not planting cycle 2**. Unilateral supply
+restraint is a public good: v21 pays the cost and v20 collects the
+benefit.
+
+### 8.3 What this establishes, beyond this version
+
+**§2's claim that melon "never recovers" was wrong.** It was inferred from
+ladder replays where excess inventory sat at +157 from day 14 to day 29 —
+but that plateau was sustained by *opponents continuing to dump*, not by
+an inability to drain. When the other player stops selling, day-26 melon
+fetches $65-76 rather than the $4-11 the ladder showed. An
+opponent-dependent observation was mistaken for a property of the market.
+
+**§5 scoped out the wrong thing.** Sale metering was dismissed there on
+the grounds that melon does not recover between sales, so spreading a sale
+gains little. The head-to-head data says the opposite: the **day-13
+single-turn dump of 100+ units** is what destroys the price, for both
+players, and it is precisely what a planting cutoff cannot touch. Because
+melon's curve is `sq`-shaped, price is steep near the crash point, so even
+modest supply changes there move realised revenue a lot.
+
+**Cycle-2 melon is not inherently worthless.** Its ladder value of ~$7/unit
+is a function of who else is selling. Cutting it forfeits real revenue in
+every game where the opponent does not saturate the market, and gains
+almost nothing in the games where they do.
+
+### 8.4 Retained and discarded
+
+- **Retained:** `generate_tasks`'s `melon_last_plant_day` parameter and its
+  tests (commits `118070f`, `0a838b2`). It defaults to `None`, is inert for
+  every agent, and is a correct, tested capability — future work may want a
+  planting cutoff for a different reason. Nothing depends on it today.
+- **Discarded:** `agents/task_teacher_v21/`, never committed.
+- **Next:** melon sale metering — capping per-turn `SELL MELON` volume so
+  the day-13 dump walks the price down gradually instead of all at once.
+  That is the lever this refutation points at, and it needs its own design.
+
+### 8.5 Process note
+
+Two successive local tests gave opposite-signed errors on the same
+question, and neither matched the ladder:
+
+| test opponent | melon $/unit seen | why it misleads |
+| --- | ---: | --- |
+| `starter` | ~$200 | sells zero melon, so no glut ever forms |
+| `task_teacher_v20` | $7 vs $27.8 | exploits the market v21 vacates |
+| real ladder | $57 | many opponents, all dumping |
+
+**No single local opponent reproduces the ladder's melon economics.** Any
+future melon change should be judged against a *mix* of opponents, or
+directly against ladder replays, and never on an acceptance gate that uses
+`starter` alone.
