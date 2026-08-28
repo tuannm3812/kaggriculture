@@ -1806,3 +1806,33 @@ def test_cutoff_does_not_affect_existing_melon_tiles():
     tile_tasks = {t.task_id.kind for t in tasks if t.target == (1, 1)}
     assert TaskKind.WATER in tile_tasks
 
+
+def test_melon_cutoff_defaults_to_none_leaving_existing_agents_unchanged():
+    """The cutoff must be inert unless explicitly requested.
+
+    Agent versions are immutable as files but read this shared module, so a
+    behavioural change here rewrites every frozen agent's evaluated
+    behaviour retroactively. That is not hypothetical: on 2026-08-28,
+    correcting economy.FARM_HAND_COST_MULT silently changed frozen
+    task_teacher_v8 (docs/2_environment_notes.md). This asserts the default
+    path is unchanged, so v2..v20 keep the behaviour they were evaluated
+    with.
+
+    Day 11 is used because it is past the cutoff v21 will ship (10), so a
+    leaked default would show up as MELON disappearing here.
+    """
+    kwargs = dict(
+        tiles=make_tiles(),
+        unlocked_quadrants=["NW"],
+        day=11,
+        last_day=29,
+        market_prices=MELON_PRICES,
+        candidate_crops=MELON_CROPS,
+    )
+    without_param = generate_tasks(**kwargs)
+    explicit_none = generate_tasks(**kwargs, melon_last_plant_day=None)
+
+    assert [t.task_id for t in without_param] == [t.task_id for t in explicit_none]
+    # And the default still plants melon on a day a cutoff would have blocked.
+    assert "MELON" in _planted_crops(without_param)
+
