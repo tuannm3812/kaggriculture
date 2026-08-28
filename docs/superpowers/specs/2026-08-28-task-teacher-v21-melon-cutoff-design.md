@@ -158,6 +158,45 @@ about which crop fills the gap. That is for the evaluation to reveal.
 - **Wheat ($0/ep vs opponents' $6,766) and wool ($2,329 vs $6,419).**
   Separate variables, and wheat specifically failed as `task_teacher_v19`.
 
+## 5.1 Correction (2026-08-29): `starter` cannot test this hypothesis
+
+The first implementation's full-episode test compared v21 and v20 **each
+playing `starter`**, and reported:
+
+```
+v21 planted=25 units=124 $/u=200.2 reward=42519.0
+v20 planted=52 units=196 $/u=203.8 reward=56495.0
+```
+
+Plantings halved as designed, but `$/unit` did not improve and reward fell
+25%. That looks like a decisive refutation. It is not, because
+**`starter` sells 18 carrots and zero melon in an entire episode**
+(measured directly). Against it, final melon market excess reaches only
++56 with the price at **$219** — versus **+157 at $4-11** on the real
+ladder.
+
+Melon's glut is created by *both* players. Against an opponent that never
+sells melon, melon holds ~$200/unit and is trivially the best crop
+available, so capping it must look harmful. The test was answering a
+different question from the one this design asks.
+
+**The consequence reaches past this version.** The 100-episode acceptance
+gate every version runs uses `starter` as its opponent, so **every local
+measurement of melon economics this project has made was taken in a market
+no one else sells into.** That plausibly contributes to why melon-heavy
+strategies — `task_teacher_v14`'s base-price ROI ranking especially — have
+consistently looked strong locally while the ladder tells a different
+story. Acceptance-gate melon figures should be read as an upper bound, not
+an estimate.
+
+**Consequently** the full-episode test is retargeted to run v21 **against
+v20 head-to-head**, comparing each side's realised melon `$/unit` within
+that one shared market. Both dump into the same inventory, so the
+comparison is like-for-like and directly tests the hypothesis: does melon
+discipline earn a better price than the dumper it is playing against? The
+paired Hoeffding screen in §7 (also against v20) remains the deciding
+evidence.
+
 ## 6. Acceptance Tests
 
 New, alongside every existing test, which must keep passing unmodified:
@@ -170,8 +209,10 @@ New, alongside every existing test, which must keep passing unmodified:
 - The cutoff does not affect any non-melon crop's eligibility.
 - The cutoff does not interfere with harvesting, watering, or clearing
   existing melon tiles planted before it.
-- Full-episode regression: a real run in which v21 plants materially fewer
-  melons than v20 and sells a materially higher melon $/unit.
+- Full-episode regression, **v21 against v20 head-to-head** (see §5.1 — a
+  run against `starter` cannot test this, since `starter` sells no melon):
+  v21 plants materially fewer melons, and realises a higher melon $/unit
+  than v20 within that same shared market.
 
 ## 7. Evaluation
 
