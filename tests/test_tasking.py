@@ -1764,11 +1764,15 @@ def test_melon_planted_on_the_cutoff_day():
 
 
 def test_melon_not_planted_after_the_cutoff_day():
-    """Measured on 17 live ladder episodes: melon planted after ~day 13
-    (cycle 2) is harvested ~day 25 and sells for $4-11/unit into a market
-    that saturated on day 14 and never recovers -- melon is the one product
-    no town shop demands. See docs/10_ladder_revenue_diagnosis.md and the
-    v21 design doc Sec 3.
+    """Past the cutoff, MELON is excluded from the planting ranking.
+
+    This asserts the parameter's mechanism only. The strategy it was built
+    for -- cutting melon's second planting cycle -- was REFUTED (v21 design
+    doc Sec 8): head-to-head, the agent that cut realised $7.0/unit against
+    $27.8 for the agent that did not, having vacated the late market for the
+    opponent. An earlier version of this docstring claimed melon supply
+    "never recovers" and that cycle 2 is worth $4-11/unit; both were
+    opponent-dependent observations mistaken for market properties.
     """
     crops = _planted_crops(_generate_on_empty_board(day=11, melon_last_plant_day=10))
     assert "MELON" not in crops

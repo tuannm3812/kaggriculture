@@ -208,3 +208,34 @@ production, not score. The win condition is money in the bank.
   distinguish an escape from a deliberate animal sale. Opponents sell
   animals (221 COW, 334 SHEEP units), so their 80 "escapes" are an
   overcount. Ours is reliable — we never sell animals.
+
+## 9. Evidence correction (2026-08-29): one self-play episode was counted
+
+Prompted by Codex's `R-001` review of the `task_teacher_v21` work, which
+asked for provenance and deduplication checks on ladder-derived summaries.
+
+The revenue table in §1 selected episodes by team name alone. One of the 78
+was the submission's own `EPISODE_TYPE_VALIDATION` self-play game, in which
+our team occupies **both** seats — so seat 1 was counted as an opponent.
+Episode ids are unique; this was a type-filtering flaw, not double-counting.
+
+Recomputed over the 77 genuine public episodes:
+
+| | as published | corrected |
+| --- | ---: | ---: |
+| our total | $30,725/ep | **$30,884/ep** |
+| opponents' total | $51,581/ep | **$52,012/ep** |
+| WHEAT (opponents) | $13,981/ep | **$14,163/ep** |
+| FERTILIZER (opponents) | $5,407/ep | **$5,477/ep** |
+| MELON (ours) | $12,834/ep | **$12,995/ep** |
+
+The shift is under 1% and every conclusion in this document is unchanged —
+the revenue ratio remains ~1.68x. The correction is recorded because the
+document is cited as authoritative for strategy, not because it changes
+what the document says.
+
+**Carried forward:** exclude `EPISODE_TYPE_VALIDATION` explicitly in any
+ladder analysis. A self-play validation episode looks like a normal
+two-seat game and passes any team-name-based filter silently. The same flaw
+affected the `task_teacher_v21` design's melon figures, where the effect was
+larger (see that document's §9).

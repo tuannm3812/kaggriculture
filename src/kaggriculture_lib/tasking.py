@@ -336,12 +336,16 @@ def generate_tasks(
                     crop = "WHEAT"
                     n_wheat += 1
                 else:
-                    # MELON's absorption is a ~113-unit whole-game stock, not a
-                    # rate: no town shop demands it, so the town centre drains
-                    # only ~1/day and dumped supply never clears. A second
-                    # planting cycle therefore sells at $4-11/unit. Past the
-                    # cutoff, drop MELON from the ranking and let the existing
-                    # allocation choose. See the v21 design doc Sec 3-4.
+                    # Past the cutoff, drop MELON from the ranking and let the
+                    # existing allocation choose.
+                    #
+                    # NOTE: this parameter is a mechanism, not a recommended
+                    # strategy. The melon-cutoff strategy it was built for was
+                    # REFUTED -- see the v21 design doc Sec 8. Head-to-head, an
+                    # agent that cut its second melon cycle realised $7.0/unit
+                    # against $27.8 for the agent that did not, because it
+                    # vacated the late market for the opponent to fill. No
+                    # shipped agent sets this; it defaults to None and is inert.
                     melon_ok = melon_last_plant_day is None or day <= melon_last_plant_day
                     ranking_crops = (
                         candidate_crops

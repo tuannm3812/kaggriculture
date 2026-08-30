@@ -17,7 +17,12 @@ cutoff day after which melon is no longer planted.
 
 ## 2. Measured Motivation
 
-From 17 real ladder episodes of the live `task_teacher_v20` submission
+> **Figures below are superseded by §9.** One of these 17 episodes was the
+> submission's self-play validation game, wrongly counted as a real
+> opponent. Corrected values: ours **$60.4**/unit, opponents **96.1**/ep at
+> **$95.2**/unit. The error flattered us; no conclusion here depends on it.
+
+From 17 ladder episodes of the live `task_teacher_v20` submission
 (`55838476`), replays under `replays/ladder/v20_live/`:
 
 | | melons/ep | $/ep | $/unit | median sale day |
@@ -327,3 +332,45 @@ question, and neither matched the ladder:
 future melon change should be judged against a *mix* of opponents, or
 directly against ladder replays, and never on an acceptance gate that uses
 `starter` alone.
+
+## 9. Evidence correction (2026-08-29): §2's figures included a self-play episode
+
+Prompted by Codex's `R-001` review, which asked for provenance,
+deduplication and reproducibility checks on the 17-row live-episode CSV
+before its summaries are treated as authoritative.
+
+**Defect found.** The script that produced §2's table selected episodes by
+team name alone. One of the 17 episodes was
+`EPISODE_TYPE_VALIDATION` — the submission playing **itself**. In that
+episode our team occupies both seats, so seat 1 was counted as "the
+opponent". Episode ids are unique and there are no duplicates; the flaw was
+mixing episode *types*, not double-counting.
+
+**Corrected figures** (16 real public episodes, self-play excluded):
+
+| | melons/ep | $/unit |
+| --- | ---: | ---: |
+| us — as published in §2 | 192.9 | $57.0 |
+| **us — corrected** | 192.9 | **$60.4** |
+| opponents — as published in §2 | 102.0 | $84.7 |
+| **opponents — corrected** | **96.1** | **$95.2** |
+
+**Direction of the error.** It flattered us. Opponents realise **58%** more
+per melon than we do, not the 49% §2 reported. No conclusion in this
+document depends on the difference, and §8's refutation is unaffected — it
+rests on a head-to-head mechanism test, not on these figures.
+
+**Reproducibility limit, stated plainly.** `replays/analysis/
+ladder_v20_live_episode_summary.csv` carries no melon or sales columns, and
+the raw replays under `replays/ladder/` are git-ignored (~1.2 GB). **The
+$/unit figures above cannot be re-derived from committed artifacts.** They
+came from `scripts/analyze_ladder_submission.py --submission-id 55838476
+--label v20_live` followed by ad-hoc analysis of the downloaded replays.
+Anyone re-checking them must re-download. Treat them as a recorded
+measurement with a named collection method, not as an independently
+verifiable artifact.
+
+**Carried forward:** any future ladder analysis must exclude
+`EPISODE_TYPE_VALIDATION` rows explicitly. A submission's self-play
+validation episode looks like a normal two-seat game and will silently
+enter any team-name-based filter.
